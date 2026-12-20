@@ -4,6 +4,11 @@ function bindFit(model, onPreview) {
   const { room, isClose } = model;
   const side = room.alignRight ? 'left' : 'right';
   const floorGap = `Floor gap on ${side}`;
+  const obstacleNames = room.obstacles.map(({ name }) => {
+    const span = document.createElement('span');
+    span.textContent = name;
+    return span.innerHTML;
+  });
   const cm = n => (n > 0 && n < 0.005 ? '<0.01' : n.toFixed(2)) + ' cm';
   const row = (name, value, tone = '') =>
     `<p class="row"><span>${name}</span><strong class="${tone}">${value}</strong></p>`;
@@ -24,8 +29,9 @@ function bindFit(model, onPreview) {
     if (mode === 'maxWidth') {
       html = width
         ? `<h2 class="warn">Max width: ${maximum(width)}</h2>` + row(floorGap, cm(spare))
-        : `<h2 class="bad">[X] NO WIDTH AVAILABLE</h2>Height must be below ${room.high} cm.`;
-    } else if (mode === 'maxHeight' && spare >= 0) {
+        : '<h2 class="bad">[X] NO WIDTH AVAILABLE</h2>' +
+          (height >= room.high ? `Height must be below ${room.high} cm.` : 'An obstacle blocks the tall wall.');
+    } else if (mode === 'maxHeight' && height > 0) {
       html = `<h2 class="warn">Max height: ${maximum(limit)}</h2>`;
       html += row(floorGap, cm(spare));
     } else if (status !== 'bad') {
@@ -36,18 +42,32 @@ function bindFit(model, onPreview) {
     } else if (spare < 0) {
       html += row('Too wide by', cm(-spare), 'bad');
       if (height > room.low) html += row(`Too tall at ${side} wall by`, cm(height - room.low), 'bad');
-    } else {
+    } else if (clearance < 0) {
       html += row('Too tall by', cm(-clearance), 'bad');
       if (height < room.high) html += row('Or reduce width by', cm(-horizontal), 'bad');
       html += row('Max height', maximum(limit));
     }
+    state.gaps.forEach(({ gap, front, side }, index) => {
+      const name = obstacleNames[index];
+      if (gap < 0) {
+        const { distance, fromBack } = room.obstacles[index];
+        html += row(name, 'Overlap', 'bad');
+        if (distance > 0) html += row('Width to clear', maximum(distance));
+        if (fromBack > 0) html += row(distance > 0 ? 'Or depth to clear' : 'Depth to clear', maximum(fromBack));
+      } else if (width > 0) {
+        html += row(`${name} · ${front >= side ? 'depth' : 'side'} gap`, cm(gap), isClose(gap) ? 'warn' : '');
+      }
+    });
     if (offset !== null) {
       html += row('Depth offset', (offset > 0 ? '+' : offset < 0 ? '−' : '') + cm(Math.abs(offset)),
         offset > 0 ? 'warn' : '');
-      html += offset > 0 ? '<small class="warn">Protrudes · depth excluded from fit</small>'
+      html += offset > 0 ? '<small class="warn">Protrudes beyond flush depth</small>'
         : offset < 0 ? '<small>Recessed</small>' : '<small>Flush</small>';
     } else if (invalidDepth) {
       html += '<p class="warn">Use a positive depth or leave it blank.</p>';
+    }
+    if (offset === null && state.gaps.length) {
+      html += `<small>Checking obstacles at ${room.depth} cm depth.</small>`;
     }
     return html;
   }
@@ -55,7 +75,7 @@ function bindFit(model, onPreview) {
   function update() {
     const state = model.evaluate(...['w', 'h', 'd'].map(id => form.elements[id].value));
     result.innerHTML = describe(state);
-    onPreview(state.preview);
+    onPreview(state.preview, state.gaps);
   }
 
   form.addEventListener('input', update);

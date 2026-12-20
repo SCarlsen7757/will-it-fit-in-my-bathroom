@@ -6,5 +6,7 @@
 #preview.enlarged:active {cursor:grabbing}
 svg {width:100%;display:block;max-width:366px;margin:auto;aspect-ratio:320/315}
 svg text {fill:#d6e5df;font:12px monospace}
+#obstacles {color:#8bcaff;font-size:12px;overflow-wrap:anywhere}
+#obstacles div {padding:0 12px 10px}
 footer {padding:12px 16px;border-top:1px solid var(--line);letter-spacing:0}
 @media(max-width:740px) { footer {padding-inline:10px} }

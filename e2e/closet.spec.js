@@ -11,7 +11,7 @@ async function openProject(page, room) {
     if (!url.startsWith(base) || !file.startsWith(siteRoot + path.sep)) {
       return route.abort();
     }
-    if (url === base + 'room.config.js') {
+    if (room && url === base + 'room.config.js') {
       return route.fulfill({
         contentType: 'application/javascript',
         body: `const roomConfig = ${JSON.stringify(room)};`
@@ -37,6 +37,30 @@ test('local site loads the actual room configuration', async ({ page }) => {
   await page.goto(pathToFileURL(path.join(siteRoot, 'index.html')).href);
   await expect(page.locator('#drawing text')).toHaveCount(3);
   await expect(page.locator('#w')).toBeEnabled();
+});
+
+test('floor obstacles affect depth, limits and the drawing', async ({ page }) => {
+  await openProject(page, { ...require('../tests/room'), obstacles: [
+    { name: 'Toilet', wall: 'right', width: 71, fromBack: 60 }
+  ] });
+  const result = page.locator('#result');
+  await expect(page.locator('#obstacles')).toContainText('Toilet');
+  await page.locator('#w').fill('80');
+  await page.locator('#h').fill('100');
+  await expect(result).toContainText('14.00 cm');
+  await page.locator('#d').fill('60');
+  await expect(result).toContainText('EXACT FIT');
+  await page.locator('#d').fill('61');
+  await expect(result).toContainText('DOES NOT FIT');
+  await expect(result).toContainText('Overlap');
+  await expect(page.locator('#obstacles .bad')).toBeVisible();
+  await page.locator('#h').clear();
+  await expect(result).not.toContainText('Max height');
+  await page.locator('#h').fill('100');
+  await page.locator('#w').clear();
+  await expect(result).toContainText('Max width: 73.57 cm');
+  await page.locator('#w').fill('73.57');
+  await expect(result).toContainText('CLOSE FIT');
 });
 
 test('a fork on a project path uses its room for limits, depth and drawing', async ({ page }) => {
