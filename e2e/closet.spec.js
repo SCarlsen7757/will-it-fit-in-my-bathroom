@@ -22,6 +22,17 @@ async function openProject(page, room) {
   await page.goto(base);
 }
 
+test('the heading switches names as available space changes', async ({ page }) => {
+  await page.goto(pathToFileURL(path.join(siteRoot, 'index.html')).href);
+  const fullName = 'will-it-fit-in-my-bathroom';
+  for (const [width, expected] of [[1100, fullName], [280, 'wifimb'], [390, fullName], [740, fullName]]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('#site-name')).toHaveText(expected);
+    await expect(page.getByRole('heading', { name: 'Will it fit in my bathroom?' })).toBeVisible();
+    expect(await page.locator('h1').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});
+
 test('local site loads the actual room configuration', async ({ page }) => {
   await page.goto(pathToFileURL(path.join(siteRoot, 'index.html')).href);
   await expect(page.locator('#drawing text')).toHaveCount(3);

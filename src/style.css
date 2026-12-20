@@ -6,6 +6,7 @@ main {max-width:910px;margin:6vh auto;padding:16px}
 header,.bar,footer {font-size:12px;letter-spacing:.06em;color:var(--dim)}
 b,button,.good {color:var(--green)}
 h1 {color:var(--green);font-size:clamp(20px,5vw,36px);letter-spacing:-.05em;margin:24px 0}
+.prompt {display:inline-block;white-space:nowrap}
 .cursor {display:inline-block;width:.52em;height:1em;vertical-align:-.13em;margin-left:.14em;background:currentColor}
 @media (prefers-reduced-motion:no-preference) {
   .cursor {animation:blink 1.2s steps(1) infinite}
@@ -22,7 +23,7 @@ button:hover,button:focus-visible {background:var(--green);color:black}
 main {max-width:480px;margin:0 auto;padding:12px}
 .layout {grid-template-columns:1fr}
 body {font-size:14px}
-h1 {margin:18px 0}
+h1 {margin:18px 0;font-size:clamp(20px,5vw,26px)}
 .bar {padding-inline:10px}
 .bar {font-size:11px}
 }
