@@ -7,12 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="features/fit/form.css">
 <link rel="stylesheet" href="features/front-view/view.css">
-<script defer src="room.config.js"></script>
-<script defer src="features/fit/model.js"></script>
-<script defer src="features/fit/form.js"></script>
-<script defer src="features/front-view/zoom.js"></script>
-<script defer src="features/front-view/view.js"></script>
-<script defer src="app.js"></script>
+<script type="module" src="./app.ts"></script>
 </head>
 <body>
 <main>
@@ -36,7 +31,8 @@
 <button id="plus" aria-label="Zoom in">[+]</button>
 <button id="fit" aria-label="Reset zoom">[ FIT ]</button>
 </div>
-<svg id="preview" viewBox="0 0 320 315" role="img" aria-label="Front view of the closet under the sloping ceiling">
+<div class="scene">
+<svg id="preview" viewBox="0 0 320 315" role="group" aria-label="Front view of the closet under the sloping ceiling">
 <defs>
 <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#36443f"/></pattern>
 <pattern id="danger" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#ff8379"/></pattern>
@@ -45,7 +41,8 @@
 <rect width="320" height="315" fill="url(#grid)"/>
 <g id="drawing"></g>
 </svg>
-<div id="obstacles"></div>
+<div id="fixture-tip" role="tooltip" hidden></div>
+</div>
 <footer><b id="closet-key">▧ Closet</b><span>── Room</span><span class="bad">/// Overlap</span></footer>
 </section>
 </div>

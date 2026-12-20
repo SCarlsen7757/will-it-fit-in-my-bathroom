@@ -1,4 +1,4 @@
-const createFitModel = require('../src/features/fit/model');
+import { createFitModel } from '../src/features/fit/model.ts';
 
 const maxWidth = 200;
 const maxHeight = 250;
@@ -7,7 +7,7 @@ const statuses = { good: 'fits', close: 'close fit', warn: 'exact fit', bad: 'do
 // Match the form's rounding so a published maximum can be entered back into it.
 const maximum = value => Math.floor(value * 100 + 1e-9) / 100;
 
-function* apiFiles(config) {
+export function* apiFiles(config) {
   const { evaluate, checkFit, room } = createFitModel(config);
   const common = { unit: 'cm', roomDepth: room.depth };
   yield ['index.json', {
@@ -23,7 +23,7 @@ function* apiFiles(config) {
     ],
     statuses,
     limits: 'Maxima are rounded down to hundredths. Zero means no size of at least 0.01 cm is available. Clearance is null beyond the floor width.',
-    depth: 'Depth does not affect fits. Subtract roomDepth from closet depth for protrusion. Negative means recessed.',
+    depth: 'All results include floor obstacles at roomDepth. Use the web form for other depths. Clearance measures vertical space only.',
     errors: 'HTTP 404 means no result, never a negative verdict.'
   }];
 
@@ -45,5 +45,3 @@ function* apiFiles(config) {
     }];
   }
 }
-
-module.exports = apiFiles;

@@ -1,29 +1,19 @@
 const { test, expect } = require('@playwright/test');
-const { pathToFileURL } = require('node:url');
-const path = require('node:path');
-const siteRoot = path.resolve(__dirname, '../src');
+
+const project = 'http://127.0.0.1:5187/bathroom-closet-checker/';
 
 async function openProject(page, room) {
-  const base = 'https://example.test/bathroom-closet-checker/';
-  await page.route('**/*', route => {
-    const url = route.request().url();
-    const file = path.resolve(siteRoot, url.slice(base.length) || 'index.html');
-    if (!url.startsWith(base) || !file.startsWith(siteRoot + path.sep)) {
-      return route.abort();
-    }
-    if (room && url === base + 'room.config.js') {
-      return route.fulfill({
-        contentType: 'application/javascript',
-        body: `const roomConfig = ${JSON.stringify(room)};`
-      });
-    }
-    return route.fulfill({ path: file });
-  });
-  await page.goto(base);
+  if (room) {
+    await page.route('**/room.config.ts*', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `export const roomConfig = ${JSON.stringify(room)};`
+    }));
+  }
+  await page.goto(project);
 }
 
 test('the heading switches names as available space changes', async ({ page }) => {
-  await page.goto(pathToFileURL(path.join(siteRoot, 'index.html')).href);
+  await page.goto('http://127.0.0.1:4187/');
   const fullName = 'will-it-fit-in-my-bathroom';
   for (const [width, expected] of [[1100, fullName], [280, 'wifimb'], [390, fullName], [740, fullName]]) {
     await page.setViewportSize({ width, height: 800 });
@@ -33,10 +23,111 @@ test('the heading switches names as available space changes', async ({ page }) =
   }
 });
 
-test('local site loads the actual room configuration', async ({ page }) => {
-  await page.goto(pathToFileURL(path.join(siteRoot, 'index.html')).href);
+test('production build loads the actual room configuration', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4187/');
   await expect(page.locator('#drawing text')).toHaveCount(3);
   await expect(page.locator('#w')).toBeEnabled();
+  await expect(page.locator('section').last()).not.toContainText('Toilet');
+  await expect(page.locator('#drawing g[transform]')).toBeVisible();
+  await expect(page.locator('#drawing path[stroke-width="4"]')).toHaveCount(0);
+  const box = page.locator('#drawing .hitbox');
+  await expect(box).toHaveAttribute('stroke-dasharray', '4 3');
+  const bounds = await box.boundingBox();
+  expect(bounds.height / bounds.width).toBeCloseTo(82 / 71);
+  await page.locator('#w').fill('80');
+  await page.locator('#h').fill('100');
+  await expect(box).toHaveAttribute('stroke', 'cyan');
+  await page.locator('#d').fill('61');
+  await expect(box).toHaveAttribute('stroke', '#ff8379');
+});
+
+test('fixture dimensions appear on hover and keyboard focus', async ({ page }) => {
+  await openProject(page);
+  const toilet = page.locator('.fixture');
+  const tip = page.getByRole('tooltip');
+  await toilet.hover();
+  await expect(tip).toHaveText('Toilet Width · 71 cm Height · 82 cm Right wall gap · 0 cm Back wall gap · 60 cm');
+  await page.locator('#w').hover();
+  await expect(tip).toBeHidden();
+  await toilet.focus();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+});
+
+test('tap a fixture for details and tap outside to dismiss', async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 320, height: 800 } });
+  await openProject(page);
+  await page.locator('.fixture').tap();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.locator('header').tap();
+  await expect(page.getByRole('tooltip')).toBeHidden();
+  await page.close();
+});
+
+test('close fits highlight each nearby surface independently', async ({ page }) => {
+  await openProject(page);
+  const ceiling = page.locator('.near-ceiling');
+  const toilet = page.locator('#drawing g[transform]');
+  await page.locator('#w').fill('80');
+  await page.locator('#h').fill('121');
+  await expect(ceiling).toBeVisible();
+  await expect(toilet).toHaveCSS('stroke', 'rgb(0, 255, 255)');
+  await page.locator('#d').fill('58');
+  await expect(ceiling).toBeVisible();
+  await expect(toilet).toHaveAttribute('stroke', '#ffd47d');
+  await expect(page.locator('.hitbox')).toHaveAttribute('stroke', '#ffd47d');
+  await expect(page.locator('#result .row').filter({ hasText: 'Toilet' }).locator('strong.warn')).toHaveText('2.00 cm');
+  await page.locator('#h').fill('100');
+  await expect(ceiling).toHaveCount(0);
+  await expect(toilet).toHaveAttribute('stroke', '#ffd47d');
+  await page.locator('#d').fill('46');
+  await page.locator('#h').fill('70');
+  await page.locator('#w').fill('144');
+  await expect(page.locator('.near-wall')).toHaveAttribute('stroke', '#ffd47d');
+  await expect(ceiling).toHaveCount(0);
+  await expect(toilet).toHaveAttribute('stroke', 'cyan');
+});
+
+test('a measured toilet mirrors against the left wall and scales to its height', async ({ page }) => {
+  await openProject(page, { ...require('../tests/room'), obstacles: [
+    { type: 'toilet', name: 'WC', wall: 'left', width: 71, height: 75, fromBack: 60 }
+  ] });
+  const profile = page.locator('#drawing g[transform]');
+  await expect(profile).toHaveAttribute('stroke', '#8bcaff');
+  await expect(page.locator('#drawing .hitbox')).toHaveCount(0);
+  await expect(page.locator('#preview')).toHaveAccessibleName(/WC/);
+  await expect(profile).toHaveAttribute('transform', /scale\(-/);
+  const bounds = await profile.boundingBox();
+  expect(bounds.height / bounds.width).toBeCloseTo(75 / 71, 1);
+  await page.locator('#w').fill('50');
+  await page.locator('#h').fill('100');
+  await page.locator('#d').fill('60');
+  await expect(profile).toHaveAttribute('stroke', '#ffd47d');
+  await page.locator('#d').fill('61');
+  await expect(profile).toHaveAttribute('stroke', '#ff8379');
+});
+
+test('floor markers expose only known measurements on hover, focus and tap', async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true });
+  await openProject(page, { ...require('../tests/room'), obstacles: [
+    { name: 'Basin', wall: 'left', offset: 5, width: 40, fromBack: 50 },
+    { name: 'Bin', wall: 'right', width: 30, height: 45, fromBack: 65, showHitbox: true }
+  ] });
+  const tip = page.getByRole('tooltip');
+  const basin = page.getByRole('img', { name: /Basin/ });
+  await basin.hover();
+  await expect(tip).toHaveText('Basin Width · 40 cm Left wall gap · 5 cm Back wall gap · 50 cm');
+  await page.locator('#w').hover();
+  await expect(tip).toBeHidden();
+  await basin.focus();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await page.getByRole('img', { name: /Bin/ }).tap();
+  await expect(tip).toHaveText('Bin Width · 30 cm Height · 45 cm Right wall gap · 0 cm Back wall gap · 65 cm');
+  await expect(page.locator('.hitbox')).toBeVisible();
+  await page.close();
 });
 
 test('floor obstacles affect depth, limits and the drawing', async ({ page }) => {
@@ -44,7 +135,7 @@ test('floor obstacles affect depth, limits and the drawing', async ({ page }) =>
     { name: 'Toilet', wall: 'right', width: 71, fromBack: 60 }
   ] });
   const result = page.locator('#result');
-  await expect(page.locator('#obstacles')).toContainText('Toilet');
+  await expect(page.locator('#preview')).toHaveAccessibleName(/Toilet/);
   await page.locator('#w').fill('80');
   await page.locator('#h').fill('100');
   await expect(result).toContainText('14.00 cm');
@@ -53,7 +144,7 @@ test('floor obstacles affect depth, limits and the drawing', async ({ page }) =>
   await page.locator('#d').fill('61');
   await expect(result).toContainText('DOES NOT FIT');
   await expect(result).toContainText('Overlap');
-  await expect(page.locator('#obstacles .bad')).toBeVisible();
+  await expect(result.locator('strong.bad')).toHaveText('Overlap');
   await page.locator('#h').clear();
   await expect(result).not.toContainText('Max height');
   await page.locator('#h').fill('100');

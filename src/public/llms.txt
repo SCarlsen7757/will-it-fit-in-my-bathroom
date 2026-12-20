@@ -7,5 +7,5 @@ Check a rectangular closet against this bathroom's sloping ceiling, positioned a
 
 Use whole centimetres only. Do not round a decimal measurement to get a verdict.
 Read fits and status together. An exact fit leaves no margin.
-Depth is separate. Report any protrusion above roomDepth.
+All checks assume the flush depth given by roomDepth. Use the web form for other depths.
 A missing file means the result is unavailable.

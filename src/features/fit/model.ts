@@ -1,4 +1,31 @@
-function createFitModel(config) {
+import type { FixtureType } from '../front-view/catalog';
+
+export interface Obstacle {
+  name: string;
+  type?: FixtureType;
+  wall: 'left' | 'right';
+  offset?: number;
+  width: number;
+  height?: number;
+  fromBack: number;
+  color?: string;
+  showHitbox?: boolean;
+}
+
+export interface RoomConfig {
+  leftHeight: number;
+  rightHeight: number;
+  floorWidth: number;
+  depth: number;
+  obstacles?: Obstacle[];
+}
+
+export type FitModel = ReturnType<typeof createFitModel>;
+export type FitState = ReturnType<FitModel['evaluate']>;
+export type FitResult = Extract<FitState, { width: number }>;
+export type RenderPreview = (closet?: FitResult['preview'], gaps?: FitResult['gaps']) => void;
+
+export function createFitModel(config: RoomConfig) {
   const { leftHeight: left, rightHeight: right, floorWidth, depth } = config ?? {};
   if (![left, right, floorWidth, depth].every(n => Number.isFinite(n) && n > 0)) {
     throw new Error('Use positive numbers for both wall heights, floor width and depth.');
@@ -10,7 +37,10 @@ function createFitModel(config) {
   const { obstacles = [] } = config;
   if (!Array.isArray(obstacles)) throw new Error('Use an array for obstacles.');
   const fixtures = obstacles.map((item, index) => {
-    const { name, wall, offset = 0, width, fromBack } = item ?? {};
+    const { name, type, wall, offset = 0, width, height, fromBack } = item ?? {};
+    if (height !== undefined && (!Number.isFinite(height) || height <= 0)) {
+      throw new Error(`Obstacle ${index + 1} needs a positive height in cm.`);
+    }
     if (typeof name !== 'string' || !name.trim() || !['left', 'right'].includes(wall)
       || ![offset, width, fromBack].every(Number.isFinite)
       || offset < 0 || width <= 0 || offset + width > floorWidth || fromBack < 0) {
@@ -19,7 +49,8 @@ function createFitModel(config) {
     const opposite = floorWidth - (offset + width);
     const x = wall === 'left' ? offset : opposite;
     const distance = wall === (alignRight ? 'right' : 'left') ? offset : opposite;
-    return Object.freeze({ name, x, width, fromBack, distance });
+    return Object.freeze({ name, type, wall, offset, x, width, height, fromBack, distance, color: item.color,
+      showHitbox: item.showHitbox === true });
   });
   const room = Object.freeze({ left, right, floorWidth, depth, high, low, alignRight,
     obstacles: Object.freeze(fixtures) });
@@ -27,28 +58,28 @@ function createFitModel(config) {
   const closeThreshold = 2;
   const epsilon = 1e-10;
 
-  function parseSize(raw) {
+  function parseSize(raw: string) {
     const value = raw.trim().replace(',', '.');
     if (!/^(?:\d+\.?\d*|\.\d+)$/.test(value)) return null;
     const n = Number(value);
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
-  function maxWidth(height) {
+  function maxWidth(height: number) {
     return Math.max(0, Math.min(floorWidth, (high - height) * floorWidth / drop));
   }
 
-  function maxHeight(width) {
+  function maxHeight(width: number) {
     return high - width * drop / floorWidth;
   }
 
-  function availableWidth(closetDepth) {
+  function availableWidth(closetDepth: number) {
     return fixtures.reduce((available, obstacle) =>
       normalize(closetDepth - obstacle.fromBack) > 0
         ? Math.min(available, obstacle.distance) : available, floorWidth);
   }
 
-  function checkFit(width, height, depth) {
+  function checkFit(width: number, height: number, depth?: number | null) {
     const limit = maxHeight(width);
     const spare = normalize(floorWidth - width);
     const clearance = normalize(limit - height);
@@ -59,45 +90,48 @@ function createFitModel(config) {
       const side = normalize(distance - width);
       const front = normalize(fromBack - closetDepth);
       // The closet only intersects the obstacle when both axes overlap.
-      return { side, front, gap: Math.max(side, front) };
+      const gap = Math.max(side, front);
+      return { side, front, gap, close: gap >= 0 && isClose(gap) };
     });
     const margin = Math.min(horizontal, clearance, ...gaps.map(g => g.gap));
-    const status = margin < 0 ? 'bad' : margin === 0 ? 'warn'
+    const status: 'bad' | 'warn' | 'close' | 'good' = margin < 0 ? 'bad' : margin === 0 ? 'warn'
       : isClose(margin) ? 'close' : 'good';
     return { status, spare, limit, clearance, horizontal, gaps,
       offset: depth == null ? null : depth - room.depth };
   }
 
-  function normalize(value) {
+  function normalize(value: number) {
     return Math.abs(value) <= epsilon ? 0 : value;
   }
 
-  function isClose(gap) {
+  function isClose(gap: number) {
     return gap <= closeThreshold + epsilon;
   }
 
-  function evaluate(rawWidth, rawHeight, rawDepth = '') {
+  function evaluate(rawWidth: string, rawHeight: string, rawDepth = '') {
     const width = parseSize(rawWidth);
     const height = parseSize(rawHeight);
     const depth = parseSize(rawDepth);
     if ((!width && rawWidth.trim()) || (!height && rawHeight.trim())) {
-      return { mode: 'invalid' };
+      return { mode: 'invalid' } as const;
     }
-    if (!width && !height) return { mode: 'empty' };
+    if (!width && !height) return { mode: 'empty' } as const;
 
-    const mode = !width ? 'maxWidth' : !height ? 'maxHeight' : 'fit';
+    const mode: 'maxWidth' | 'maxHeight' | 'fit' = !width ? 'maxWidth' : !height ? 'maxHeight' : 'fit';
     const available = availableWidth(depth ?? room.depth);
-    const w = width ?? Math.min(maxWidth(height), available);
-    const h = height ?? (normalize(available - width) >= 0 ? maxHeight(width) : 0);
+    const w = width ?? Math.min(maxWidth(height!), available);
+    const h = height ?? (normalize(available - w) >= 0 ? maxHeight(w) : 0);
     const fit = checkFit(w, h, depth);
     return {
       mode, width: w, height: h, ...fit,
       invalidDepth: !depth && Boolean(rawDepth.trim()),
-      preview: w && h ? { width: w, height: h, status: fit.status } : null
+      preview: w && h ? {
+        width: w, height: h, status: fit.status,
+        nearCeiling: fit.clearance >= 0 && (isClose(fit.clearance) || (h > low && isClose(fit.horizontal))),
+        nearWall: fit.spare >= 0 && isClose(fit.spare)
+      } : null
     };
   }
 
   return { room, evaluate, isClose, checkFit, parseSize };
 }
-
-if (typeof module !== 'undefined') module.exports = createFitModel;
