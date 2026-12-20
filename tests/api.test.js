@@ -27,7 +27,8 @@ test('all static routes agree with the form and both sets of limits', () => {
   }
   assert.deepEqual(files.get('fit/55/135.json'), {
     unit: 'cm', width: 55, height: 135, roomDepth: 46,
-    fits: true, status: 'good', maxHeight: 138, clearance: 3
+    fits: true, status: 'good', maxHeight: 138, clearance: 3,
+    depthRanges: [{ fromDepth: 1, fits: true, status: 'good', maxHeight: 138 }]
   });
   assert.equal(files.get('fit/55/136.json').status, 'close');
   assert.equal(files.get('fit/55/138.json').status, 'warn');
@@ -59,4 +60,31 @@ test('a fixture blocking the closet at flush depth limits both dimensions', () =
   assert.equal(result.fits, false);
   assert.equal(result.status, 'bad');
   assert.equal(result.clearance, 22.09);
+  assert.deepEqual(result.depthRanges, [
+    { fromDepth: 1, fits: true, status: 'good', maxHeight: 122.09 },
+    { fromDepth: 58, fits: true, status: 'close', maxHeight: 122.09 },
+    { fromDepth: 60, fits: true, status: 'warn', maxHeight: 122.09 },
+    { fromDepth: 61, fits: false, status: 'bad', maxHeight: 0 }
+  ]);
+});
+
+test('depth ranges match the form across multiple fixtures and fractional gaps', () => {
+  const config = { ...room, obstacles: [
+    { name: 'Bin', wall: 'left', offset: 52, width: 10, fromBack: 62.5 },
+    { name: 'WC', wall: 'right', width: 71, fromBack: 60 }
+  ] };
+  const files = new Map(apiFiles(config));
+  const model = createFitModel(config);
+  for (const d of [1, 57, 58, 59, 60, 61, 62, 63, 500]) {
+    const atDepth = path => files.get(path).depthRanges.findLast(r => r.fromDepth <= d);
+    for (const w of [50, 52, 53, 73, 74, 145]) {
+      const result = atDepth(`fit/${w}/100.json`);
+      const expected = model.checkFit(w, 100, d);
+      assert.equal(result.status, expected.status);
+      assert.equal(result.fits, expected.status !== 'bad');
+      assert.equal(result.maxHeight, atDepth(`width/${w}.json`).maxHeight);
+      assert.equal(result.fits, 100 <= result.maxHeight);
+      assert.equal(result.fits, w <= atDepth('height/100.json').maxWidth);
+    }
+  }
 });

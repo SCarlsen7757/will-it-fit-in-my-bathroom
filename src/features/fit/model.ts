@@ -133,5 +133,17 @@ export function createFitModel(config: RoomConfig) {
     };
   }
 
-  return { room, evaluate, isClose, checkFit, parseSize };
+  // Whole-centimetre verdicts can change when a fixture becomes close,
+  // touches the closet, or starts blocking it.
+  function depthBreakpoints() {
+    const starts = new Set([1]);
+    for (const { fromBack } of fixtures) {
+      starts.add(Math.ceil(fromBack - closeThreshold - epsilon));
+      starts.add(Math.ceil(fromBack - epsilon));
+      starts.add(Math.floor(fromBack + epsilon) + 1);
+    }
+    return [...starts].filter(d => d > 0).sort((a, b) => a - b);
+  }
+
+  return { room, evaluate, isClose, checkFit, parseSize, depthBreakpoints };
 }

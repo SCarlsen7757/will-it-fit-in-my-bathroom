@@ -2,6 +2,23 @@ const { test, expect } = require('@playwright/test');
 
 const project = 'http://127.0.0.1:5187/bathroom-closet-checker/';
 
+test('production serves the static API, depth ranges and usage guide', async ({ request }) => {
+  const base = 'http://127.0.0.1:4187/';
+  const guide = await (await request.get(base + 'api/index.json')).json();
+  for (const route of guide.routes) {
+    const response = await request.get(base + 'api/' + route.example);
+    expect(response.headers()['content-type']).toContain('application/json');
+    expect((await response.json()).depthRanges[0].fromDepth).toBe(1);
+  }
+  const fit = await (await request.get(base + 'api/fit/80/100.json')).json();
+  expect(fit.roomDepth).toBe(46);
+  expect(fit.depthRanges.map(r => [r.fromDepth, r.status])).toEqual([
+    [1, 'good'], [58, 'close'], [60, 'warn'], [61, 'bad']
+  ]);
+  expect(await (await request.get(base + 'llms.txt')).text()).toContain('depthRanges');
+  expect((await request.get(base + 'api/fit/80/251.json')).status()).toBe(404);
+});
+
 async function openProject(page, room) {
   if (room) {
     await page.route('**/room.config.ts*', route => route.fulfill({
