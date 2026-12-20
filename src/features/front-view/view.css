@@ -1,0 +1,10 @@
+.zoom {display:flex;align-items:center;padding:0 6px;border-bottom:1px dashed var(--line)}
+.zoom button {min-width:44px;padding:12px 4px}
+.zoom button:disabled {background:none;color:#718479;cursor:default}
+#preview {touch-action:none;user-select:none}
+#preview.enlarged {cursor:grab}
+#preview.enlarged:active {cursor:grabbing}
+svg {width:100%;display:block;max-width:366px;margin:auto;aspect-ratio:320/315}
+svg text {fill:#d6e5df;font:12px monospace}
+footer {padding:12px 16px;border-top:1px solid var(--line);letter-spacing:0}
+@media(max-width:740px) { footer {padding-inline:10px} }

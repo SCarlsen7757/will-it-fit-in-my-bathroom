@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closet fit checker</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="features/fit/form.css">
+<link rel="stylesheet" href="features/front-view/view.css">
+<script defer src="room.config.js"></script>
+<script defer src="features/fit/model.js"></script>
+<script defer src="features/fit/form.js"></script>
+<script defer src="features/front-view/zoom.js"></script>
+<script defer src="features/front-view/view.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<main>
+<header>~/bathroom</header>
+<h1><b>$</b> closet-fit-checker<span class="cursor" aria-hidden="true"></span></h1>
+<div class="layout">
+<section>
+<div class="bar">[01] DIMENSIONS <button form="size" type="reset">[ RESET ]</button></div>
+<form id="size" autocomplete="off">
+<label>Width<input id="w" inputmode="decimal" placeholder="cm"></label>
+<label>Height<input id="h" inputmode="decimal" placeholder="cm"></label>
+<label>Depth<input id="d" inputmode="decimal" placeholder="cm"></label>
+</form>
+<div id="result" aria-live="polite"></div>
+</section>
+<section>
+<div class="bar">[02] FRONT VIEW <span id="alignment"></span></div>
+<div class="zoom">
+<button id="minus" aria-label="Zoom out">[−]</button>
+<output id="level">1×</output>
+<button id="plus" aria-label="Zoom in">[+]</button>
+<button id="fit" aria-label="Reset zoom">[ FIT ]</button>
+</div>
+<svg id="preview" viewBox="0 0 320 315" role="img" aria-label="Front view of the closet under the sloping ceiling">
+<defs>
+<pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#36443f"/></pattern>
+<pattern id="danger" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#ff8379"/></pattern>
+<clipPath id="inside"><path id="space"/></clipPath>
+</defs>
+<rect width="320" height="315" fill="url(#grid)"/>
+<g id="drawing"></g>
+</svg>
+<footer><b id="closet-key">▧ Closet</b><span>── Room</span><span class="bad">/// Overlap</span></footer>
+</section>
+</div>
+</main>
+</body>
+</html>
