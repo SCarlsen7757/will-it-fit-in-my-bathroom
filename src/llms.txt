@@ -1,0 +1,11 @@
+# Will It Fit in My Bathroom?
+
+Check a rectangular closet against this bathroom's sloping ceiling, positioned against the taller wall.
+
+- [API guide](./api/index.json) contains the GET routes, input ranges and status meanings.
+- [Example fit check](./api/fit/55/135.json) checks 55 cm wide by 135 cm tall.
+
+Use whole centimetres only. Do not round a decimal measurement to get a verdict.
+Read fits and status together. An exact fit leaves no margin.
+Depth is separate. Report any protrusion above roomDepth.
+A missing file means the result is unavailable.
